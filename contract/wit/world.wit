@@ -2,7 +2,7 @@
 // host:interfaces@2.4.0 and host:tenant@2.0.0. Importing
 // http-with-placeholders puts this contract in the tenant-http-placeholders
 // world. Re-vendor from the release you deploy to if it changes.
-package z:muse-vault-flight@0.9.1;
+package z:muse-vault-flight@0.9.2;
 
 world muse-vault-flight {
     import host:tenant/tenant-context@2.0.0;

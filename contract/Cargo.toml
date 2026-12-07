@@ -1,6 +1,6 @@
 [package]
 name = "muse-vault-flight"
-version = "0.9.1"
+version = "0.9.2"
 edition = "2021"
 description = "Fork of Terminal-3/z-tenant-flight for muse-vault: adds hold-offer (pay later) and order-status, so a personal agent can hold a flight and the traveller pays on a checkout page"
 license = "MIT"

@@ -276,7 +276,7 @@ fn place_order_wasm(kind: OrderKind, req: BookOfferReq) -> Result<OrderSummary, 
         // The response body can echo passenger details, so only the status
         // is logged or returned.
         logging::error(&alloc::format!("{name}: Duffel create-order HTTP {}", resp.code))?;
-        return Err(alloc::format!("Duffel create-order failed: HTTP {}", resp.code));
+        return Err(alloc::format!("Duffel create-order failed: HTTP {}{}", resp.code, duffel_error_codes(&resp.payload)));
     }
 
     let order: Value = serde_json::from_slice(&resp.payload).map_err(|e| e.to_string())?;
@@ -306,6 +306,30 @@ fn order_status_wasm(req: OrderStatusReq) -> Result<OrderSummary, String> {
     }
     let order: Value = serde_json::from_slice(&resp.payload).map_err(|e| e.to_string())?;
     order_summary(&order["data"])
+}
+
+/// Duffel's error codes and the fields they point at, as ` (code at /pointer, …)`.
+/// Its `title` and `message` can quote passenger details, so they are left out.
+pub fn duffel_error_codes(payload: &[u8]) -> alloc::string::String {
+    let Ok(body) = serde_json::from_slice::<Value>(payload) else { return alloc::string::String::new() };
+    let parts: Vec<alloc::string::String> = body["errors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let code = e["code"].as_str().filter(|c| is_token(c))?;
+            Some(match e["source"]["pointer"].as_str().filter(|p| is_token(p)) {
+                Some(at) => alloc::format!("{code} at {at}"),
+                None => code.to_string(),
+            })
+        })
+        .collect();
+    if parts.is_empty() { alloc::string::String::new() } else { alloc::format!(" ({})", parts.join(", ")) }
+}
+
+/// Codes and JSON pointers are short ASCII identifiers; anything else is dropped rather than echoed.
+fn is_token(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 80 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_/-.".contains(&b))
 }
 
 /// Render a typed `http-with-placeholders` error as a contract-facing string.
@@ -355,6 +379,14 @@ fn duffel_headers(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn duffel_errors_keep_codes_and_pointers_only() {
+        let body = br#"{"errors":[{"code":"invalid_phone_number","title":"Bad +447700900101","message":"Alex","source":{"pointer":"/passengers/0/phone_number"}},{"code":"offer_no_longer_available"},{"code":"x y"}]}"#;
+        assert_eq!(super::duffel_error_codes(body), " (invalid_phone_number at /passengers/0/phone_number, offer_no_longer_available)");
+        assert_eq!(super::duffel_error_codes(b"not json"), "");
+        assert_eq!(super::duffel_error_codes(br#"{"errors":[]}"#), "");
+    }
 
     fn req() -> BookOfferReq {
         BookOfferReq {

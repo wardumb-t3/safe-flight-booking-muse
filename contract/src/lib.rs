@@ -30,7 +30,7 @@
 extern crate alloc;
 
 /// Scanned fields the traveller corrected in the scanner are accepted (z-tenant-flight 0.7.0). PATCH.
-pub const CONTRACT_VERSION: &str = "0.9.1";
+pub const CONTRACT_VERSION: &str = "0.9.2";
 
 wit_bindgen::generate!({
     world: "muse-vault-flight",
